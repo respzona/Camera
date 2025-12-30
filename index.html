@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Камера - Зум 200x</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #000;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 10px;
+        }
+
+        .camera-container {
+            width: 100%;
+            max-width: 450px;
+            height: 100vh;
+            max-height: 900px;
+            background: #000;
+            border-radius: 40px;
+            overflow: hidden;
+            box-shadow: 0 0 60px rgba(255, 255, 255, 0.1);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            border: 12px solid #1a1a1a;
+        }
+
+        .notch {
+            width: 60%;
+            height: 30px;
+            background: #000;
+            margin: 8px auto 0;
+            border-radius: 0 0 40px 40px;
+            position: relative;
+            z-index: 100;
+        }
+
+        .status-bar {
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 8px 20px;
+            font-size: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .video-container {
+            flex: 1;
+            position: relative;
+            background: #000;
+            overflow: hidden;
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .grid-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .grid-line {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        .grid-v {
+            width: 1px;
+            height: 100%;
+            left: 33.33%;
+            top: 0;
+        }
+
+        .grid-v:nth-child(2) {
+            left: 66.66%;
+        }
+
+        .grid-h {
+            height: 1px;
+            width: 100%;
+            top: 33.33%;
+            left: 0;
+        }
+
+        .grid-h:nth-child(4) {
+            top: 66.66%;
+        }
+
+        .focus-indicator {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            border: 2px solid #FFD700;
+            border-radius: 8px;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .focus-indicator.active {
+            opacity: 1;
+            animation: pulse 0.5s ease-out;
+        }
+
+        @keyframes pulse {
+            0% {
+                transform: translate(-50%, -50%) scale(1.2);
+                opacity: 1;
+            }
+            100% {
+                transform: translate(-50%, -50%) scale(1);
+                opacity: 1;
+            }
+        }
+
+        .controls-bottom {
+            background: rgba(0, 0, 0, 0.9);
+            padding: 30px 20px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            gap: 20px;
+            position: relative;
+        }
+
+        .zoom-display {
+            position: absolute;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.6);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 16px;
+            font-weight: 500;
+            font-family: 'Menlo', monospace;
+        }
+
+        .zoom-slider {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .slider-label {
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 5px;
+            border-radius: 5px;
+            background: rgba(255, 255, 255, 0.2);
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: #FFD700;
+            cursor: pointer;
+            box-shadow: 0 2px 10px rgba(255, 215, 0, 0.4);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: #FFD700;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 2px 10px rgba(255, 215, 0, 0.4);
+        }
+
+        .shutter-button {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: #FFD700;
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 40px;
+            flex-shrink: 0;
+            box-shadow: 0 4px 20px rgba(255, 215, 0, 0.3);
+        }
+
+        .shutter-button:active {
+            transform: scale(0.9);
+            box-shadow: 0 2px 10px rgba(255, 215, 0, 0.2);
+        }
+
+        .side-controls {
+            display: flex;
+            gap: 15px;
+        }
+
+        .control-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .control-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .control-btn:active {
+            transform: scale(0.9);
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .top-controls {
+            position: absolute;
+            top: 50px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            z-index: 10;
+        }
+
+        .info-text {
+            color: rgba(255, 255, 255, 0.5);
+            font-size: 11px;
+            text-align: center;
+            margin-top: 10px;
+            font-family: 'Menlo', monospace;
+        }
+
+        .permission-prompt {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            gap: 30px;
+            text-align: center;
+            color: white;
+            padding: 40px 20px;
+        }
+
+        .permission-prompt.hidden {
+            display: none;
+        }
+
+        .permission-icon {
+            font-size: 80px;
+        }
+
+        .permission-text {
+            font-size: 20px;
+            font-weight: 500;
+        }
+
+        .permission-button {
+            background: #FFD700;
+            color: #000;
+            border: none;
+            padding: 14px 40px;
+            border-radius: 25px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            width: 100%;
+            max-width: 300px;
+        }
+
+        .permission-button:active {
+            transform: scale(0.95);
+        }
+
+        canvas {
+            display: none;
+        }
+
+        .flip-button {
+            position: absolute;
+            top: 50px;
+            right: 20px;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .flip-button:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .flip-button:active {
+            transform: scale(0.9);
+        }
+    </style>
+</head>
+<body>
+    <div class="camera-container">
+        <div class="notch"></div>
+        
+        <div class="status-bar">
+            <span>📱</span>
+            <span id="time">00:00</span>
+            <span>🔋</span>
+        </div>
+
+        <div class="top-controls">
+            <button class="control-btn" id="flashBtn" title="Вспышка">⚡</button>
+            <button class="flip-button" id="flipBtn" title="Повернуть камеру">🔄</button>
+        </div>
+
+        <div class="video-container">
+            <video id="video" autoplay playsinline muted></video>
+            anvas id="canvas"></canvas>
+            <div class="grid-overlay">
+                <div class="grid-line grid-v"></div>
+                <div class="grid-line grid-v"></div>
+                <div class="grid-line grid-h"></div>
+                <div class="grid-line grid-h"></div>
+            </div>
+            <div class="focus-indicator" id="focusIndicator"></div>
+        </div>
+
+        <div class="controls-bottom">
+            <div class="zoom-display" id="zoomDisplay">1x</div>
+            
+            <div class="side-controls">
+                <button class="control-btn" id="minusBtn">−</button>
+            </div>
+
+            <div class="zoom-slider">
+                <input type="range" id="zoomSlider" min="1" max="200" value="1">
+                <span class="slider-label">Зум</span>
+            </div>
+
+            <div class="side-controls">
+                <button class="control-btn" id="plusBtn">+</button>
+            </div>
+
+            <button class="shutter-button" id="shutterBtn">📸</button>
+        </div>
+
+        <div class="info-text">
+            <span id="resolution">-</span> • <span id="fps">-</span>
+        </div>
+
+        <div class="permission-prompt" id="permissionPrompt">
+            <div class="permission-icon">📷</div>
+            <div class="permission-text">Требуется доступ к камере</div>
+            <button class="permission-button" id="startBtn">Включить камеру</button>
+        </div>
+    </div>
+
+    <script>
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const zoomSlider = document.getElementById('zoomSlider');
+        const zoomDisplay = document.getElementById('zoomDisplay');
+        const shutterBtn = document.getElementById('shutterBtn');
+        const startBtn = document.getElementById('startBtn');
+        const permissionPrompt = document.getElementById('permissionPrompt');
+        const focusIndicator = document.getElementById('focusIndicator');
+        const plusBtn = document.getElementById('plusBtn');
+        const minusBtn = document.getElementById('minusBtn');
+        const flipBtn = document.getElementById('flipBtn');
+        const flashBtn = document.getElementById('flashBtn');
+        const fpsDisplay = document.getElementById('fps');
+        const resolutionDisplay = document.getElementById('resolution');
+
+        let zoomLevel = 1;
+        let facingMode = 'environment';
+        let stream = null;
+        let frameCount = 0;
+        let lastTime = performance.now();
+        let currentFPS = 0;
+
+        function updateTime() {
+            const now = new Date();
+            document.getElementById('time').textContent = 
+                String(now.getHours()).padStart(2, '0') + ':' + 
+                String(now.getMinutes()).padStart(2, '0');
+        }
+
+        updateTime();
+        setInterval(updateTime, 10000);
+
+        async function startCamera() {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        facingMode: facingMode,
+                        width: { ideal: 1920 },
+                        height: { ideal: 1080 }
+                    },
+                    audio: false
+                });
+
+                video.srcObject = stream;
+                permissionPrompt.classList.add('hidden');
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+
+                video.onloadedmetadata = () => {
+                    canvas.width = video.videoWidth;
+                    canvas.height = video.videoHeight;
+                    resolutionDisplay.textContent = `${video.videoWidth}×${video.videoHeight}`;
+                    render();
+                };
+            } catch (error) {
+                console.error('Ошибка доступа к камере:', error);
+                alert('Не удалось получить доступ к камере');
+            }
+        }
+
+        startBtn.addEventListener('click', startCamera);
+
+        function render() {
+            if (video.readyState === video.HAVE_ENOUGH_DATA) {
+                // Отрисовка на canvas с зумом
+                const width = canvas.width;
+                const height = canvas.height;
+
+                if (zoomLevel > 1) {
+                    const centerX = width / 2;
+                    const centerY = height / 2;
+                    const zoomWidth = width / zoomLevel;
+                    const zoomHeight = height / zoomLevel;
+
+                    ctx.drawImage(
+                        video,
+                        centerX - zoomWidth / 2,
+                        centerY - zoomHeight / 2,
+                        zoomWidth,
+                        zoomHeight,
+                        0,
+                        0,
+                        width,
+                        height
+                    );
+                } else {
+                    ctx.drawImage(video, 0, 0, width, height);
+                }
+
+                // FPS счётчик
+                frameCount++;
+                const currentTime = performance.now();
+                if (currentTime - lastTime >= 1000) {
+                    currentFPS = frameCount;
+                    frameCount = 0;
+                    lastTime = currentTime;
+                    fpsDisplay.textContent = `${currentFPS}FPS`;
+                }
+            }
+
+            requestAnimationFrame(render);
+        }
+
+        zoomSlider.addEventListener('input', (e) => {
+            zoomLevel = parseInt(e.target.value);
+            zoomDisplay.textContent = zoomLevel + 'x';
+        });
+
+        plusBtn.addEventListener('click', () => {
+            if (zoomLevel < 200) {
+                zoomLevel += 5;
+                zoomSlider.value = zoomLevel;
+                zoomDisplay.textContent = zoomLevel + 'x';
+            }
+        });
+
+        minusBtn.addEventListener('click', () => {
+            if (zoomLevel > 1) {
+                zoomLevel -= 5;
+                if (zoomLevel < 1) zoomLevel = 1;
+                zoomSlider.value = zoomLevel;
+                zoomDisplay.textContent = zoomLevel + 'x';
+            }
+        });
+
+        shutterBtn.addEventListener('click', () => {
+            const link = document.createElement('a');
+            link.href = canvas.toDataURL('image/jpeg');
+            link.download = `screenshot-${Date.now()}.jpg`;
+            link.click();
+        });
+
+        flipBtn.addEventListener('click', async () => {
+            facingMode = facingMode === 'environment' ? 'user' : 'environment';
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+            }
+            await startCamera();
+        });
+
+        flashBtn.addEventListener('click', () => {
+            flashBtn.style.opacity = flashBtn.style.opacity === '0.5' ? '1' : '0.5';
+            flashBtn.title = flashBtn.style.opacity === '0.5' ? 'Вспышка выключена' : 'Вспышка включена';
+        });
+
+        video.addEventListener('click', () => {
+            focusIndicator.classList.remove('active');
+            void focusIndicator.offsetWidth; // Перезапустить анимацию
+            focusIndicator.classList.add('active');
+        });
+    </script>
+</body>
+</html>
